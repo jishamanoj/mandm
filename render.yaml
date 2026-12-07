@@ -1,0 +1,107 @@
+# Render Blueprint — M&M COLLECTIONS
+# Render Dashboard → New → Blueprint → pick this repo. Render asks for every `sync: false` value
+# on first creation (copy them from .env.local; use production keys where you have them).
+# Secrets are never stored in this file.
+
+services:
+  # ---------- Next.js storefront + admin + API ----------
+  - type: web
+    name: mm-collections
+    runtime: node
+    region: singapore # closest Render region to India
+    plan: starter # "free" works for testing, but it sleeps after 15 min idle
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Skip the MongoDB binary download done by the mongodb-memory-server test dependency.
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"
+      # Render's edge sets this header to the real client IP (used by admin sign-in rate limits).
+      - key: TRUSTED_CLIENT_IP_HEADER
+        value: true-client-ip
+
+      # App — the public URL, e.g. https://mm-collections.onrender.com or your custom domain.
+      # NEXT_PUBLIC_ values are baked in at build time: redeploy after changing it.
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+
+      # MongoDB Atlas
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        sync: false
+
+      # Auth — generated once by Render (64 random chars each)
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+
+      # Cloudinary
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+      # Razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+
+      # Upstash Redis (required in production for admin sign-in)
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+
+      # Resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+      # Shared with the cron jobs below
+      - key: CRON_SECRET
+        generateValue: true
+
+  # ---------- Scheduled jobs (replace vercel.json crons; times are UTC) ----------
+  - type: cron
+    name: mm-expire-orders
+    runtime: node
+    region: singapore
+    plan: starter
+    schedule: "30 20 * * *" # 02:00 IST
+    buildCommand: "true"
+    startCommand: >-
+      curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET"
+      "$APP_URL/api/v1/cron/expire-orders"
+    envVars:
+      - key: APP_URL
+        fromService: { type: web, name: mm-collections, envVarKey: NEXT_PUBLIC_APP_URL }
+      - key: CRON_SECRET
+        fromService: { type: web, name: mm-collections, envVarKey: CRON_SECRET }
+
+  - type: cron
+    name: mm-cleanup-media
+    runtime: node
+    region: singapore
+    plan: starter
+    schedule: "30 21 * * *" # 03:00 IST
+    buildCommand: "true"
+    startCommand: >-
+      curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET"
+      "$APP_URL/api/v1/cron/cleanup-media"
+    envVars:
+      - key: APP_URL
+        fromService: { type: web, name: mm-collections, envVarKey: NEXT_PUBLIC_APP_URL }
+      - key: CRON_SECRET
+        fromService: { type: web, name: mm-collections, envVarKey: CRON_SECRET }

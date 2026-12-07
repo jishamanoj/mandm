@@ -1,7 +1,9 @@
 import "server-only";
 
-/** Client IP as seen by Vercel / a proxy. Used for audit logs and rate limiting only. */
+/** Client IP as seen by Render / Vercel / a proxy. Used for audit logs and rate limiting only. */
 export function clientIp(req: Request) {
+  const renderClient = req.headers.get("true-client-ip")?.trim();
+  if (renderClient) return renderClient.slice(0, 64);
   const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return (forwarded || req.headers.get("x-real-ip") || "").slice(0, 64);
 }

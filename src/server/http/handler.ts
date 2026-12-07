@@ -32,7 +32,7 @@ export function withApi<P extends Params = Params>(
   handler: (req: NextRequest, ctx: ApiContext<P>) => Promise<Response> | Response,
 ) {
   return async (req: NextRequest, context: RouteContext<P>): Promise<Response> => {
-    const requestId = req.headers.get("x-vercel-id")?.split("::").pop() || randomUUID();
+    const requestId = req.headers.get("x-vercel-id")?.split("::").pop() || req.headers.get("rndr-id") || randomUUID();
     let res: Response;
     try {
       const params = (await context?.params) ?? ({} as P);
